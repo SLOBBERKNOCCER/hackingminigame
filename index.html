@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MB-OS // Secure Access</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+
+  /* ============================================================
+     CONFIG — change the target password here. Must be 5 letters.
+     ============================================================ */
+
+  :root{
+    --bg-void:#06080a;
+    --bg-void-2:#0a0e14;
+    --panel:#0d131a;
+    --panel-raised:#111a24;
+    --line:#1e2a36;
+    --term-blue:#4fb0ff;
+    --term-blue-dim:#1f4f75;
+    --term-blue-glow: rgba(79,176,255,0.35);
+    --correct-green:#3ddc84;
+    --correct-green-dim:#1f6b46;
+    --correct-green-glow: rgba(61,220,132,0.35);
+    --amber:#e8a33d;
+    --corp-blue:#8fb4cf;
+    --corp-blue-dim:#3c5a70;
+    --paper:#cfd8d3;
+    --paper-dim:#7c8d85;
+    --red-alert:#ff5c5c;
+    --font-corp:'Space Grotesk', sans-serif;
+    --font-term:'JetBrains Mono', monospace;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(79,176,255,0.06), transparent 60%),
+      var(--bg-void);
+    color:var(--paper);
+    font-family:var(--font-corp);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    overflow-x:hidden;
+    position:relative;
+  }
+
+  /* faint CRT scanlines across the whole viewport */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.018) 0px,
+      rgba(255,255,255,0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events:none;
+    z-index:50;
+  }
+
+  /* ============================================================
+     SHARED DEVICE FRAME
+     ============================================================ */
+
+  .device{
+    width:100%;
+    max-width:480px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow:
+      0 0 0 1px rgba(0,0,0,0.4),
+      0 30px 80px -20px rgba(0,0,0,0.8),
+      0 0 60px -10px rgba(79,176,255,0.1);
+    position:relative;
+  }
+
+  .device-topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:10px 16px;
+    background:var(--bg-void-2);
+    border-bottom:1px solid var(--line);
+    font-family:var(--font-term);
+    font-size:10px;
+    letter-spacing:0.08em;
+    color:var(--paper-dim);
+  }
+
+  .device-topbar .dots{display:flex; gap:6px;}
+  .device-topbar .dot{width:8px; height:8px; border-radius:50%; background:var(--line);}
+  .device-topbar .dot.red{background:#5a2b2b;}
+  .device-topbar .dot.amber{background:#5a4a2b;}
+  .device-topbar .dot.green{background:var(--correct-green-dim);}
+
+  /* ============================================================
+     SCREEN 1 — LOGIN
+     ============================================================ */
+
+  #login-screen{
+    padding:56px 40px 44px;
+    text-align:center;
+    position:relative;
+  }
+
+  .corp-mark{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    margin-bottom:6px;
+  }
+
+  .corp-mark svg{ flex-shrink:0; }
+
+  .corp-name{
+    font-family:var(--font-corp);
+    font-weight:600;
+    font-size:13px;
+    letter-spacing:0.14em;
+    color:var(--corp-blue);
+    text-transform:uppercase;
+  }
+
+  .corp-sub{
+    font-family:var(--font-term);
+    font-size:10px;
+    letter-spacing:0.2em;
+    color:var(--paper-dim);
+    text-transform:uppercase;
+    margin-bottom:44px;
+  }
+
+  .avatar{
+    width:72px; height:72px;
+    margin:0 auto 18px;
+    border-radius:50%;
+    background:linear-gradient(160deg, var(--panel-raised), var(--bg-void-2));
+    border:1px solid var(--line);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:var(--font-corp);
+    font-weight:600;
+    font-size:24px;
+    color:var(--corp-blue);
+    position:relative;
+  }
+
+  .avatar::after{
+    content:"";
+    position:absolute; inset:-4px;
+    border-radius:50%;
+    border:1px solid var(--corp-blue-dim);
+    opacity:0.5;
+  }
+
+  .user-name{
+    font-family:var(--font-corp);
+    font-weight:600;
+    font-size:19px;
+    color:var(--paper);
+    margin-bottom:2px;
+  }
+
+  .user-role{
+    font-family:var(--font-term);
+    font-size:10.5px;
+    color:var(--paper-dim);
+    letter-spacing:0.05em;
+    margin-bottom:32px;
+  }
+
+  .pw-field{
+    width:100%;
+    max-width:260px;
+    margin:0 auto 14px;
+    background:var(--bg-void-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:13px 16px;
+    display:flex;
+    justify-content:center;
+    gap:8px;
+  }
+
+  .pw-field .pip{
+    width:8px; height:8px;
+    border-radius:50%;
+    background:var(--paper-dim);
+    opacity:0.5;
+  }
+
+  .login-btn{
+    width:100%;
+    max-width:260px;
+    margin:8px auto 0;
+    display:block;
+    padding:13px 16px;
+    background:var(--corp-blue-dim);
+    border:1px solid var(--corp-blue);
+    border-radius:6px;
+    color:#eaf2f7;
+    font-family:var(--font-corp);
+    font-weight:600;
+    font-size:13px;
+    letter-spacing:0.06em;
+    cursor:pointer;
+    transition:background 0.15s ease, transform 0.1s ease;
+  }
+  .login-btn:hover{ background:var(--corp-blue); }
+  .login-btn:active{ transform:scale(0.98); }
+
+  .login-foot{
+    margin-top:28px;
+    font-family:var(--font-term);
+    font-size:9.5px;
+    color:var(--paper-dim);
+    opacity:0.6;
+    letter-spacing:0.04em;
+  }
+
+  /* boot-out transition */
+  #login-screen.leaving{
+    animation: glitch-out 0.5s ease forwards;
+  }
+  @keyframes glitch-out{
+    0%{ opacity:1; filter:none; }
+    20%{ opacity:1; filter:brightness(2) saturate(0); transform:translateX(-2px);}
+    40%{ opacity:1; filter:brightness(0.4); transform:translateX(3px);}
+    60%{ opacity:0.6; filter:brightness(2); transform:translateX(-1px);}
+    100%{ opacity:0; filter:brightness(1); transform:translateX(0); }
+  }
+
+  /* ============================================================
+     SCREEN 2 — HACK / WORDLE GAME
+     ============================================================ */
+
+  #hack-screen{
+    display:none;
+    font-family:var(--font-term);
+    color:var(--term-blue);
+  }
+  #hack-screen.active{ display:block; animation: glitch-in 0.4s ease; }
+  @keyframes glitch-in{
+    0%{ opacity:0; filter:brightness(3) saturate(0); }
+    50%{ opacity:1; filter:brightness(1.8); }
+    100%{ opacity:1; filter:brightness(1); }
+  }
+
+  .hack-header{
+    padding:16px 20px 14px;
+    border-bottom:1px solid var(--line);
+    background:var(--bg-void-2);
+  }
+
+  .hack-header .row1{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:6px;
+  }
+
+  .hack-title{
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:0.1em;
+    color:var(--term-blue);
+    text-shadow:0 0 8px var(--term-blue-glow);
+  }
+
+  .hack-target{
+    font-size:10px;
+    color:var(--paper-dim);
+    letter-spacing:0.04em;
+  }
+  .hack-target b{ color:var(--amber); font-weight:600; }
+
+  .hack-sub{
+    font-size:10px;
+    color:var(--paper-dim);
+    line-height:1.5;
+  }
+
+  .hack-body{
+    padding:26px 20px 12px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+
+  /* attempts meter */
+  .attempts-meter{
+    display:flex;
+    gap:5px;
+    margin-bottom:22px;
+  }
+  .attempts-meter .seg{
+    width:28px; height:4px;
+    background:var(--line);
+    border-radius:2px;
+    transition:background 0.2s ease;
+  }
+  .attempts-meter .seg.used{ background:var(--red-alert); }
+  .attempts-meter .seg.remaining{ background:var(--term-blue-dim); }
+
+  .grid{
+    display:grid;
+    grid-template-rows:repeat(6, 1fr);
+    gap:6px;
+    margin-bottom:24px;
+  }
+  .grid-row{
+    display:grid;
+    grid-template-columns:repeat(5, 46px);
+    gap:6px;
+  }
+  .tile{
+    width:46px; height:46px;
+    border:1px solid var(--line);
+    background:var(--bg-void-2);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:20px;
+    font-weight:700;
+    color:var(--paper);
+    text-transform:uppercase;
+    border-radius:3px;
+    transition: transform 0.15s ease;
+  }
+  .tile.filled{ border-color:var(--paper-dim); }
+  .tile.pop{ transform:scale(1.08); }
+
+  .tile.flip{
+    animation: flip 0.5s ease forwards;
+  }
+  @keyframes flip{
+    0%{ transform:rotateX(0deg); }
+    50%{ transform:rotateX(90deg); }
+    51%{ transform:rotateX(90deg); }
+    100%{ transform:rotateX(0deg); }
+  }
+
+  .tile.correct{ background:var(--correct-green-dim); border-color:var(--correct-green); color:#eafff2; box-shadow:0 0 14px -4px var(--correct-green-glow);}
+  .tile.present{ background:#5a4a1e; border-color:var(--amber); color:#fff3dd; }
+  .tile.absent{ background:var(--bg-void); border-color:var(--line); color:var(--paper-dim); }
+
+  .grid-row.shake{ animation: shake 0.4s ease; }
+  @keyframes shake{
+    10%,90%{ transform:translateX(-2px); }
+    20%,80%{ transform:translateX(4px); }
+    30%,50%,70%{ transform:translateX(-6px); }
+    40%,60%{ transform:translateX(6px); }
+  }
+
+  .status-line{
+    min-height:18px;
+    font-size:11px;
+    letter-spacing:0.04em;
+    margin-bottom:18px;
+    text-align:center;
+  }
+  .status-line.error{ color:var(--red-alert); }
+  .status-line.win{ color:var(--correct-green); text-shadow:0 0 8px var(--correct-green-glow); }
+  .status-line.lose{ color:var(--red-alert); }
+
+  /* on-screen keyboard */
+  .kb{
+    width:100%;
+    max-width:420px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    padding:0 0 20px;
+  }
+  .kb-row{ display:flex; justify-content:center; gap:5px; }
+  .kb-key{
+    flex:1;
+    max-width:34px;
+    height:42px;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    border-radius:4px;
+    color:var(--paper);
+    font-family:var(--font-term);
+    font-size:11px;
+    font-weight:600;
+    text-transform:uppercase;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    user-select:none;
+    transition:background 0.15s ease;
+  }
+  .kb-key:hover{ background:#17251f; }
+  .kb-key:active{ transform:scale(0.94); }
+  .kb-key.wide{ max-width:56px; font-size:9px; letter-spacing:0.02em;}
+  .kb-key.correct{ background:var(--correct-green-dim); border-color:var(--correct-green); color:#eafff2; }
+  .kb-key.present{ background:#5a4a1e; border-color:var(--amber); color:#fff3dd; }
+  .kb-key.absent{ background:var(--bg-void); color:var(--paper-dim); opacity:0.5; }
+
+  .hack-footer{
+    text-align:center;
+    padding:0 20px 22px;
+    font-size:9px;
+    color:var(--paper-dim);
+    opacity:0.55;
+    letter-spacing:0.04em;
+  }
+
+  .reset-link{
+    display:none;
+    text-align:center;
+    padding-bottom:24px;
+  }
+  .reset-link.show{ display:block; }
+  .reset-link button{
+    background:none;
+    border:1px solid var(--line);
+    color:var(--paper-dim);
+    font-family:var(--font-term);
+    font-size:10px;
+    padding:8px 16px;
+    border-radius:5px;
+    letter-spacing:0.05em;
+    cursor:pointer;
+  }
+  .reset-link button:hover{ color:var(--paper); border-color:var(--paper-dim); }
+
+  @media (max-width:420px){
+    .tile{ width:38px; height:38px; font-size:17px; }
+    .grid-row{ grid-template-columns:repeat(5, 38px); }
+    .kb-key{ height:38px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="device" id="device">
+
+  <div class="device-topbar">
+    <div class="dots"><span class="dot red"></span><span class="dot amber"></span><span class="dot green"></span></div>
+    <span id="topbar-label">MB-OS 4.2.1 — WORKSTATION 0417</span>
+  </div>
+
+  <!-- ===================== LOGIN SCREEN ===================== -->
+  <div id="login-screen">
+    <div class="corp-mark">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2L21 7V17L12 22L3 17V7L12 2Z" stroke="#7fa8c9" stroke-width="1.4"/>
+        <path d="M12 2V22M3 7L21 17M21 7L3 17" stroke="#3c5a70" stroke-width="0.8"/>
+      </svg>
+      <span class="corp-name">Matsuda&ndash;Bartolli Conglomerate</span>
+    </div>
+    <div class="corp-sub">Secure Endpoint Access</div>
+
+    <div class="avatar">HY</div>
+    <div class="user-name">Ha-yoon</div>
+    <div class="user-role">Systems &amp; Logistics · Level 3 Clearance</div>
+
+    <div class="pw-field">
+      <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+      <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+    </div>
+
+    <button class="login-btn" id="login-btn">Log In</button>
+
+    <div class="login-foot">This device is property of Matsuda&ndash;Bartolli Conglomerate.<br>Unauthorized access is logged and monitored.</div>
+  </div>
+
+  <!-- ===================== HACK SCREEN ===================== -->
+  <div id="hack-screen">
+    <div class="hack-header">
+      <div class="row1">
+        <span class="hack-title">SECURITY OVERRIDE</span>
+        <span class="hack-target">USER: <b>HA-YOON</b></span>
+      </div>
+      <div class="hack-sub">Password not recognized. Reconstructing credential from partial packet capture — 5 characters isolated.</div>
+    </div>
+
+    <div class="hack-body">
+      <div class="attempts-meter" id="attempts-meter"></div>
+
+      <div class="grid" id="grid"></div>
+
+      <div class="status-line" id="status-line"></div>
+
+      <div class="kb" id="keyboard"></div>
+
+      <div class="reset-link" id="reset-link">
+        <button id="reset-btn">↺ Reset Simulation</button>
+      </div>
+    </div>
+
+    <div class="hack-footer">GREEN = correct position &nbsp;·&nbsp; AMBER = in password, wrong position &nbsp;·&nbsp; press ENTER to submit</div>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   CONFIG
+   Change TARGET_PASSWORD to whatever 5-letter word you want.
+   It's automatically uppercased and validated on load.
+   ============================================================ */
+const TARGET_PASSWORD = "LADLE";
+const MAX_ATTEMPTS = 6;
+const WORD_LEN = 5;
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const target = TARGET_PASSWORD.toUpperCase();
+if(target.length !== WORD_LEN){
+  console.error("TARGET_PASSWORD must be exactly 5 letters.");
+}
+
+let currentGuess = "";
+let attemptIndex = 0;
+let gameOver = false;
+const keyStates = {}; // letter -> 'correct' | 'present' | 'absent'
+
+/* ============================================================
+   DOM refs
+   ============================================================ */
+const loginScreen = document.getElementById('login-screen');
+const hackScreen = document.getElementById('hack-screen');
+const loginBtn = document.getElementById('login-btn');
+const gridEl = document.getElementById('grid');
+const statusLine = document.getElementById('status-line');
+const keyboardEl = document.getElementById('keyboard');
+const attemptsMeter = document.getElementById('attempts-meter');
+const resetLink = document.getElementById('reset-link');
+const resetBtn = document.getElementById('reset-btn');
+const topbarLabel = document.getElementById('topbar-label');
+
+/* ============================================================
+   BUILD GRID
+   ============================================================ */
+function buildGrid(){
+  gridEl.innerHTML = "";
+  for(let r=0; r<MAX_ATTEMPTS; r++){
+    const row = document.createElement('div');
+    row.className = 'grid-row';
+    row.id = 'row-' + r;
+    for(let c=0; c<WORD_LEN; c++){
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.id = `tile-${r}-${c}`;
+      row.appendChild(tile);
+    }
+    gridEl.appendChild(row);
+  }
+}
+
+/* ============================================================
+   BUILD KEYBOARD
+   ============================================================ */
+const KB_ROWS = [
+  "QWERTYUIOP".split(""),
+  "ASDFGHJKL".split(""),
+  ["ENTER", ..."ZXCVBNM".split(""), "DEL"]
+];
+
+function buildKeyboard(){
+  keyboardEl.innerHTML = "";
+  KB_ROWS.forEach(rowKeys => {
+    const row = document.createElement('div');
+    row.className = 'kb-row';
+    rowKeys.forEach(k => {
+      const key = document.createElement('div');
+      key.className = 'kb-key';
+      if(k === 'ENTER' || k === 'DEL') key.classList.add('wide');
+      key.textContent = k === 'DEL' ? 'DEL' : k;
+      key.dataset.key = k;
+      key.addEventListener('click', () => handleKey(k));
+      key.id = 'key-' + k;
+      row.appendChild(key);
+    });
+    keyboardEl.appendChild(row);
+  });
+}
+
+/* ============================================================
+   ATTEMPTS METER
+   ============================================================ */
+function renderMeter(){
+  attemptsMeter.innerHTML = "";
+  for(let i=0; i<MAX_ATTEMPTS; i++){
+    const seg = document.createElement('div');
+    seg.className = 'seg ' + (i < attemptIndex ? 'used' : 'remaining');
+    attemptsMeter.appendChild(seg);
+  }
+}
+
+/* ============================================================
+   INPUT HANDLING
+   ============================================================ */
+function handleKey(k){
+  if(gameOver) return;
+
+  if(k === 'ENTER'){
+    submitGuess();
+    return;
+  }
+  if(k === 'DEL'){
+    currentGuess = currentGuess.slice(0, -1);
+    renderCurrentRow();
+    return;
+  }
+  if(/^[A-Z]$/.test(k) && currentGuess.length < WORD_LEN){
+    currentGuess += k;
+    renderCurrentRow(true);
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if(!hackScreen.classList.contains('active')) return;
+  const k = e.key.toUpperCase();
+  if(k === 'ENTER') handleKey('ENTER');
+  else if(k === 'BACKSPACE') handleKey('DEL');
+  else if(/^[A-Z]$/.test(k)) handleKey(k);
+});
+
+function renderCurrentRow(pop){
+  for(let c=0; c<WORD_LEN; c++){
+    const tile = document.getElementById(`tile-${attemptIndex}-${c}`);
+    const letter = currentGuess[c] || "";
+    tile.textContent = letter;
+    tile.classList.toggle('filled', !!letter);
+  }
+  if(pop){
+    const idx = currentGuess.length - 1;
+    const tile = document.getElementById(`tile-${attemptIndex}-${idx}`);
+    tile.classList.add('pop');
+    setTimeout(() => tile.classList.remove('pop'), 150);
+  }
+}
+
+function setStatus(msg, cls){
+  statusLine.textContent = msg;
+  statusLine.className = 'status-line' + (cls ? ' ' + cls : '');
+}
+
+/* ============================================================
+   GUESS SUBMISSION + WORDLE SCORING
+   ============================================================ */
+function submitGuess(){
+  if(currentGuess.length < WORD_LEN){
+    setStatus('NEED 5 CHARACTERS', 'error');
+    shakeRow();
+    return;
+  }
+
+  const result = scoreGuess(currentGuess, target);
+  revealRow(attemptIndex, result, () => {
+    updateKeyboardStates(currentGuess, result);
+
+    if(currentGuess === target){
+      setStatus('ACCESS GRANTED — WELCOME BACK, HA-YOON', 'win');
+      gameOver = true;
+      topbarLabel.textContent = 'MB-OS 4.2.1 — ACCESS GRANTED';
+      resetLink.classList.add('show');
+      return;
+    }
+
+    attemptIndex++;
+    currentGuess = "";
+    renderMeter();
+
+    if(attemptIndex >= MAX_ATTEMPTS){
+      setStatus('ACCOUNT LOCKED — SECURITY ALERTED', 'lose');
+      gameOver = true;
+      topbarLabel.textContent = 'MB-OS 4.2.1 — ACCOUNT LOCKED';
+      resetLink.classList.add('show');
+    } else {
+      setStatus('');
+    }
+  });
+}
+
+function scoreGuess(guess, answer){
+  const result = new Array(WORD_LEN).fill('absent');
+  const answerLetters = answer.split("");
+  const guessLetters = guess.split("");
+
+  // pass 1: correct positions
+  for(let i=0; i<WORD_LEN; i++){
+    if(guessLetters[i] === answerLetters[i]){
+      result[i] = 'correct';
+      answerLetters[i] = null;
+      guessLetters[i] = null;
+    }
+  }
+  // pass 2: present but wrong position
+  for(let i=0; i<WORD_LEN; i++){
+    if(guessLetters[i] === null) continue;
+    const idx = answerLetters.indexOf(guessLetters[i]);
+    if(idx !== -1){
+      result[i] = 'present';
+      answerLetters[idx] = null;
+    }
+  }
+  return result;
+}
+
+function revealRow(rowIdx, result, onDone){
+  for(let c=0; c<WORD_LEN; c++){
+    const tile = document.getElementById(`tile-${rowIdx}-${c}`);
+    setTimeout(() => {
+      tile.classList.add('flip');
+      setTimeout(() => {
+        tile.classList.add(result[c]);
+      }, 250);
+    }, c * 220);
+  }
+  setTimeout(onDone, WORD_LEN * 220 + 350);
+}
+
+function shakeRow(){
+  const row = document.getElementById('row-' + attemptIndex);
+  row.classList.add('shake');
+  setTimeout(() => row.classList.remove('shake'), 400);
+}
+
+function updateKeyboardStates(guess, result){
+  const priority = { absent:0, present:1, correct:2 };
+  for(let i=0; i<WORD_LEN; i++){
+    const letter = guess[i];
+    const newState = result[i];
+    const existing = keyStates[letter];
+    if(!existing || priority[newState] > priority[existing]){
+      keyStates[letter] = newState;
+    }
+  }
+  Object.keys(keyStates).forEach(letter => {
+    const keyEl = document.getElementById('key-' + letter);
+    if(keyEl){
+      keyEl.classList.remove('correct','present','absent');
+      keyEl.classList.add(keyStates[letter]);
+    }
+  });
+}
+
+/* ============================================================
+   GAME RESET
+   ============================================================ */
+function resetGame(){
+  currentGuess = "";
+  attemptIndex = 0;
+  gameOver = false;
+  Object.keys(keyStates).forEach(k => delete keyStates[k]);
+  buildGrid();
+  buildKeyboard();
+  renderMeter();
+  setStatus('');
+  resetLink.classList.remove('show');
+  topbarLabel.textContent = 'MB-OS 4.2.1 — WORKSTATION 0417';
+}
+
+resetBtn.addEventListener('click', resetGame);
+
+/* ============================================================
+   LOGIN -> HACK TRANSITION
+   ============================================================ */
+loginBtn.addEventListener('click', () => {
+  loginScreen.classList.add('leaving');
+  setTimeout(() => {
+    loginScreen.style.display = 'none';
+    hackScreen.classList.add('active');
+    resetGame();
+  }, 480);
+});
+
+/* init grid/keyboard in background so layout is ready */
+buildGrid();
+buildKeyboard();
+renderMeter();
+</script>
+
+</body>
+</html>
